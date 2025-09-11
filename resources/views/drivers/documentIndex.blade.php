@@ -35,6 +35,15 @@
                             style="display: none;">{{trans('lang.processing')}}
                         </div>
 
+                        <div class="mb-3">
+                            <button type="button" class="btn btn-success" id="approve-driver-btn">
+                                Aprobar Conductor
+                            </button>
+                            <button type="button" class="btn btn-danger" id="disapprove-driver-btn">
+                                Desaprobar Conductor
+                            </button>
+                        </div>
+
                         <div class="table-responsive m-t-10 doc-body"></div>
                         <div class="modal fade" id="exampleModal" tabindex="-1" role="dialog"
                             aria-labelledby="exampleModalLabel" aria-hidden="true">
@@ -308,6 +317,72 @@
         });
 
     });
+
+    // Aprobar conductor directamente (auto-generar vehicleInformation y serviceId desde colecciones) Cambio Ponce
+    $(document).on('click','#approve-driver-btn',async function() {
+        try {
+            jQuery("#overlay").show();
+            // Obtener un vehicle_type habilitado por defecto
+            let vehicleInformation=null;
+            try {
+                const vtSnap=await database.collection('vehicle_type').where('enable','==',true).limit(1).get();
+                if(!vtSnap.empty) {
+                    const vtDoc=vtSnap.docs[0];
+                    const vtData=vtDoc.data();
+                    vehicleInformation={
+                        vehicleType: vtData.name||[],
+                        vehicleTypeId: vtData.id||vtDoc.id,
+                        vehicleColor: 'Blanco',
+                        vehicleNumber: '22 AB',
+                        seats: '4',
+                        registrationDate: firebase.firestore.FieldValue.serverTimestamp()
+                    };
+                }
+            } catch(err) {
+                // continuar sin vehicleInformation si falla
+            }
+            // Obtener un service habilitado por defecto
+            let serviceId=null;
+            try {
+                const svcSnap=await database.collection('service').where('enable','==',true).limit(1).get();
+                if(!svcSnap.empty) {
+                    const svcDoc=svcSnap.docs[0];
+                    const svcData=svcDoc.data();
+                    serviceId=svcData.id||svcDoc.id;
+                }
+            } catch(err) {
+                // continuar sin serviceId si falla
+            }
+            const updatePayload={ 'documentVerification': true };
+            if(vehicleInformation) updatePayload['vehicleInformation']=vehicleInformation;
+            if(serviceId) updatePayload['serviceId']=serviceId;
+            await database.collection('driver_users').doc(id).update(updatePayload);
+            jQuery("#overlay").hide();
+            window.location.reload();
+        } catch (e) {
+            jQuery("#overlay").hide();
+            alert(e);
+        }
+    });
+
+    // Desaprobar conductor: limpiar vehicleInformation y serviceId, y marcar no verificado
+    $(document).on('click','#disapprove-driver-btn',async function() {
+        try {
+            jQuery("#overlay").show();
+            await database.collection('driver_users').doc(id).update({
+                'documentVerification': false,
+                'vehicleInformation': null,
+                'serviceId': null,
+                'isOnline': false
+            });
+            jQuery("#overlay").hide();
+            window.location.reload();
+        } catch (e) {
+            jQuery("#overlay").hide();
+            alert(e);
+        }
+    });
+    // Cambio Ponce
     async function getDocId() {
         var enableDocIds=[];
         await database.collection('documents').where('isDeleted','==',false).where('enable',"==",true).get().then(async function(snapshots) {

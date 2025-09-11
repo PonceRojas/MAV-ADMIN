@@ -1,5 +1,5 @@
 <div class="navbar-header">
-    <a class="navbar-brand" href="<?php echo URL::to('/'); ?>">
+    <a class="navbar-brand" href="{{ url('/') }}">
         <b>
             <img src="{{ asset('images/goride-logo.png') }}" alt="homepage" class="dark-logo" width="100%"
                  id="logo_web">
@@ -44,7 +44,7 @@
                                                     style="max-width: 45px;"></div>
                             <div class="u-text">
                                 <h4>{{ Auth::user()->name }}</h4>
-                                <p class="text-muted">{{ @session('user_role') }}</p>
+                                <p class="text-muted">{{ session('user_role') }}</p>
                             </div>
                         </div>
                     </li>

@@ -921,6 +921,38 @@
 
 
 
+</script>
+<script>
+    // Interceptar scroll a nivel de documento y redirigirlo al sidebar si el puntero está sobre él  
+    (function() {
+        function onGlobalWheel(e) {
+            var target = e.target;
+            var sidebar = target && target.closest ? target.closest('.left-sidebar .scroll-sidebar') : null;
+            if (!sidebar) return; // Si no estamos sobre el sidebar, no interferimos
+
+            // Asegurar scroll interno habilitado
+            if (!sidebar.style.overflowY) {
+                sidebar.style.overflowY = 'auto';
+            }
+
+            // Si hay scroll interno, consumimos el evento y desplazamos el contenedor
+            if (sidebar.scrollHeight > sidebar.clientHeight) {
+                e.preventDefault();
+                var delta = e.deltaY || (-e.wheelDelta) || e.detail || 0;
+                if (e.wheelDelta) { delta = -e.wheelDelta; }
+                if (e.detail) { delta = e.detail * 10; }
+                sidebar.scrollTop += delta;
+            }
+        }
+
+        // Agregar listeners una vez, funcionan aunque cambie el contenido
+        document.addEventListener('wheel', onGlobalWheel, { passive: false });
+        document.addEventListener('mousewheel', onGlobalWheel, { passive: false });
+        document.addEventListener('DOMMouseScroll', onGlobalWheel, { passive: false });
+    })();
+</script>
+</body>
+</html>
 </body>
 
 </html>

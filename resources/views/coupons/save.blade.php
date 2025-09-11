@@ -81,7 +81,7 @@
                                         class="required-field"></span></label>
                                 <div class="col-7">
                                     <input type="date" class="form-control coupon_validity"
-                                        value="{{ date('Y-m-d', time()); }}" min="{{ date('Y-m-d', time()); }}">
+                                        value="{{ date('Y-m-d', time());}}" min="{{ date('Y-m-d', time()); }}">
                                     <div class="form-text text-muted w-50">
                                         {{ trans("lang.coupon_validity_help") }}
                                     </div>
