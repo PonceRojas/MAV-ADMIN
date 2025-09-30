@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use Illuminate\Support\ServiceProvider;
+use App\Models\Permission;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -39,6 +40,16 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot()
     {
-        //
+        // Ensure 'department-fares' permission exists for role_id=2 (Dueño)
+        try {
+            Permission::firstOrCreate([
+                'role_id' => 2,
+                'permission' => 'department-fares',
+            ], [
+                'routes' => 'department.fares.list'
+            ]);
+        } catch (\Throwable $e) {
+            // silently ignore if table not ready
+        }
     }
 }

@@ -26,6 +26,10 @@ Route::get('/clear-cache', function () {
 });
 
 
+Route::get('/department-fares', [App\Http\Controllers\TarifasController::class, 'index'])
+        ->name('department.fares.list');
+
+
 Route::get('/dashboard', [App\Http\Controllers\HomeController::class, 'index'])->name('dashboard');
 Route::get('lang/change', [App\Http\Controllers\LangController::class, 'change'])->name('changeLang');
 Route::post('payments/razorpay/createorder', [App\Http\Controllers\RazorPayController::class, 'createOrderid']);
@@ -430,6 +434,8 @@ Route::middleware(['permission:subscription-plans,subscription-plans.'.((str_con
 });
 Route::middleware(['permission:subscription-history,subscription.history'])->group(function () {
     Route::get('/driver/subscription-plan/history', [App\Http\Controllers\SubscriptionPlanController::class, 'SubscriptionHistory'])->name('driver.subscriptionHistory');
+
+
 });
 
 //API Url for app

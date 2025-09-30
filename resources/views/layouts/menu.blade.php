@@ -365,6 +365,14 @@
                 <li class="nav-subtitle"><span class="nav-subtitle-span">{{trans('lang.setting_management')}}</span></li>
 
         @endif
+        @if(in_array('department-fares', $role_has_permission))
+            <li>
+                <a class="waves-effect waves-dark" href="{!! url('department-fares') !!}" aria-expanded="false">
+                    <i class="mdi mdi-cash-multiple"></i>
+                    <span class="hide-menu">{{ 'Tarifas por departamento' }}</span>
+                </a>
+            </li>
+        @endif
 
         @if(in_array('tax', $role_has_permission))
 

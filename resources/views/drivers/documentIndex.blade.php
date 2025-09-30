@@ -365,14 +365,14 @@
         }
     });
 
-    // Desaprobar conductor: limpiar vehicleInformation y serviceId, y marcar no verificado
+    // Desaprobar conductor: eliminar vehicleInformation y serviceId para que se regenere, y marcar no verificado
     $(document).on('click','#disapprove-driver-btn',async function() {
         try {
             jQuery("#overlay").show();
             await database.collection('driver_users').doc(id).update({
                 'documentVerification': false,
-                'vehicleInformation': null,
-                'serviceId': null,
+                'vehicleInformation': firebase.firestore.FieldValue.delete(),
+                'serviceId': firebase.firestore.FieldValue.delete(),
                 'isOnline': false
             });
             jQuery("#overlay").hide();
