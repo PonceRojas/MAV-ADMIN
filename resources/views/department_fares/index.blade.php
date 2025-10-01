@@ -53,21 +53,41 @@
     var database = firebase.firestore();
     var collectionRef = database.collection('department_fares');
 
+    // Modal form helper
+    function showFareModal(title, defaults){
+        $('#fareModalLabel').text(title);
+        $('#fare-dept').val(defaults?.dept||'');
+        $('#fare-precioBase').val(defaults?.precioBase??'0');
+        $('#fare-distanciaBase').val(defaults?.distanciaBase??'0');
+        $('#fare-precioPorKmExtra').val(defaults?.precioPorKmExtra??'0');
+        $('#fare-precioPorMinuto').val(defaults?.precioPorMinuto??'0');
+        $('#fare-id').val(defaults?.id||'');
+        $('#fareModal').modal('show');
+        return new Promise(resolve=>{
+            $('#fare-save-btn').off('click').on('click', function(){
+                const payload = {
+                    id: $('#fare-id').val()||null,
+                    dept: $('#fare-dept').val(),
+                    precioBase: Number($('#fare-precioBase').val()||0),
+                    distanciaBase: Number($('#fare-distanciaBase').val()||0),
+                    precioPorKmExtra: Number($('#fare-precioPorKmExtra').val()||0),
+                    precioPorMinuto: Number($('#fare-precioPorMinuto').val()||0),
+                };
+                $('#fareModal').modal('hide');
+                resolve(payload);
+            });
+            $('#fare-cancel-btn').off('click').on('click', function(){
+                $('#fareModal').modal('hide');
+                resolve(null);
+            });
+        });
+    }
+
     function normalizeKey(str){
         return (str||'').toString().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim().replace(/[^a-z\s]/g,'').replace(/\s+/g,' ').replace(/\s/g,'-');
     }
 
-    function inputPrompt(title, defaults) {
-        return new Promise((resolve) => {
-            var dept = prompt(title+" - Departamento (ej: Cochabamba)", defaults?.dept||'');
-            if(dept===null) return resolve(null);
-            var precioBase = prompt("Precio base", defaults?.precioBase??'0'); if(precioBase===null) return resolve(null);
-            var distanciaBase = prompt("Distancia base (km)", defaults?.distanciaBase??'0'); if(distanciaBase===null) return resolve(null);
-            var precioPorKmExtra = prompt("Precio por km extra", defaults?.precioPorKmExtra??'0'); if(precioPorKmExtra===null) return resolve(null);
-            var precioPorMinuto = prompt("Precio por minuto", defaults?.precioPorMinuto??'0'); if(precioPorMinuto===null) return resolve(null);
-            resolve({dept, precioBase: Number(precioBase), distanciaBase: Number(distanciaBase), precioPorKmExtra: Number(precioPorKmExtra), precioPorMinuto: Number(precioPorMinuto)});
-        });
-    }
+    // legacy prompt removed — using modal form
 
     async function loadTable(){
         jQuery("#overlay").show();
@@ -98,7 +118,7 @@
     }
 
     $(document).on('click','#addFareBtn',async function(){
-        const values = await inputPrompt('Nueva tarifa');
+        const values = await showFareModal('Nueva tarifa');
         if(!values) return;
         const key = normalizeKey(values.dept);
         if(!key){ alert('Departamento inválido'); return; }
@@ -118,13 +138,7 @@
         const id = $(this).data('id');
         const doc = await collectionRef.doc(id).get();
         const d = doc.data();
-        const values = await inputPrompt('Editar tarifa', {
-            dept: d.key,
-            precioBase: d.precioBase,
-            distanciaBase: d.distanciaBase,
-            precioPorKmExtra: d.precioPorKmExtra,
-            precioPorMinuto: d.precioPorMinuto
-        });
+        const values = await showFareModal('Editar tarifa', { id: id, dept: d.key, precioBase: d.precioBase, distanciaBase: d.distanciaBase, precioPorKmExtra: d.precioPorKmExtra, precioPorMinuto: d.precioPorMinuto });
         if(!values) return;
         const key = normalizeKey(values.dept);
         const data = {
@@ -156,5 +170,50 @@
     $(document).ready(function(){ loadTable(); });
 </script>
 @endsection
+
+    <!-- Fare modal -->
+    <div class="modal fade" id="fareModal" tabindex="-1" role="dialog" aria-labelledby="fareModalLabel" aria-hidden="true">
+        <div class="modal-dialog" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="fareModalLabel">Nueva tarifa</h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="fare-id" />
+                    <div class="form-group">
+                        <label for="fare-dept">Departamento</label>
+                        <input class="form-control" id="fare-dept" placeholder="Ej: Cochabamba" />
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group col-md-6">
+                            <label for="fare-precioBase">Precio base</label>
+                            <input class="form-control" id="fare-precioBase" type="number" step="0.01" />
+                        </div>
+                        <div class="form-group col-md-6">
+                            <label for="fare-distanciaBase">Distancia base (km)</label>
+                            <input class="form-control" id="fare-distanciaBase" type="number" step="0.01" />
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group col-md-6">
+                            <label for="fare-precioPorKmExtra">Precio por km extra</label>
+                            <input class="form-control" id="fare-precioPorKmExtra" type="number" step="0.01" />
+                        </div>
+                        <div class="form-group col-md-6">
+                            <label for="fare-precioPorMinuto">Precio por minuto</label>
+                            <input class="form-control" id="fare-precioPorMinuto" type="number" step="0.01" />
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" id="fare-cancel-btn" data-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-primary" id="fare-save-btn">Guardar tarifa</button>
+                </div>
+            </div>
+        </div>
+    </div>
 
 

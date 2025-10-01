@@ -133,6 +133,16 @@ $type = 'all';
                                 <h3 class="text-dark-2 mb-2 h4">{{trans('lang.driver_table')}}</h3>
                                 <p class="mb-0 text-dark-2">{{trans('lang.driver_table_text')}}</p>
                             </div>
+                            <div class="d-flex align-items-center">
+                                <!-- Bulk approve button: render only on "all" drivers view; JS will show it only if user has permission -->
+                                <?php if($type == 'all') { ?>
+                                    <button type="button" class="btn btn-success mr-2" id="bulk-approve-btn" style="display:none">Aprobar conductores</button>
+                                <?php } ?>
+                                <!-- Bulk disapprove button: render only on "approved" drivers view -->
+                                <?php if($type == 'approved') { ?>
+                                    <button type="button" class="btn btn-danger mr-2" id="bulk-disapprove-btn" style="display:none">Desaprobar conductores</button>
+                                <?php } ?>
+                            </div>
                         </div>
                         <div class="card-body">
 
@@ -150,13 +160,10 @@ $type = 'all';
 
                                         <tr>
 
-                                            <?php if (in_array('driver.delete', json_decode(@session('user_permissions')))) { ?>
+                                            <?php $__user_perms = json_decode(@session('user_permissions')) ?: []; if (in_array('driver.delete', $__user_perms) || in_array('approve.driver.list', $__user_perms) || in_array('approve_drivers', $__user_perms)) { ?>
 
-                                                <th class="delete-all"><input type="checkbox" id="is_active"><label
-                                                        class="col-3 control-label" for="is_active"><a id="deleteAll"
-                                                            class="do_not_delete" href="javascript:void(0)"><i
-                                                                class="fa fa-trash"></i> {{trans('lang.all')}}</a></label>
-
+                                                <th class="delete-all">
+                                                    <input type="checkbox" id="is_active">
                                                 </th>
 
                                             <?php } ?>
@@ -1018,156 +1025,213 @@ $type = 'all';
 
         $("#driverTable .is_open").prop('checked',$(this).prop('checked'));
 
-
-
     });
 
 
 
-    $("#deleteAll").click(function() {
-
-        if($('#driverTable .is_open:checked').length) {
-
-            jQuery("#overlay").show();
-
-
-
-            if(confirm("{{trans('lang.selected_delete_alert')}}")) {
-
-
-
-                jQuery("#overlay").show();
-
-
-
-                $('#driverTable .is_open:checked').each(async function() {
-
-
-
-                    var dataId=$(this).attr('dataId');
-
-
-
-                    /* database.collection('driver_users').doc(dataId).delete().then(function() {
-
-                        deleteUserData(dataId);
-
-                        setTimeout(function() {
-
-                            window.location.reload();
-
-                        },7000);
-
-
-
-                    }); */
-
-                    await deleteDocumentWithImage('driver_users',dataId,'profilePic').then(function() {
-
-                        deleteUserData(dataId).then(() => {
-
-                            window.location.reload();
-
-                        });
-
-                    });
-
-
-
-                });
-
-
-
-            }
-
-        } else {
-
-            alert("{{trans('lang.select_delete_alert')}}");
-
+    // Replaced bulk-delete handler: use SweetAlert2 for confirmation and toasts
+    $(document).on('click', '#deleteAll', async function() {
+        const selected = $('#driverTable .is_open:checked');
+        if(!selected.length) {
+            await Swal.fire({
+                icon: 'info',
+                title: '{{trans("lang.select_delete_alert")}}',
+                toast: true,
+                position: 'top-end',
+                showConfirmButton: false,
+                timer: 2000
+            });
+            return;
         }
 
-    });
-
-
-
-    async function deleteUserData(userId) {
-
-        //delete user from authentication
-
-        var dataObject={"data": {"uid": userId}};
-
-        var projectId='<?php echo env('FIREBASE_PROJECT_ID') ?>';
-
-        jQuery.ajax({
-
-            url: 'https://us-central1-'+projectId+'.cloudfunctions.net/deleteUser',
-
-            method: 'POST',
-
-            crossDomain: true,
-
-            contentType: "application/json; charset=utf-8",
-
-            data: JSON.stringify(dataObject),
-
-            success: function(data) {
-
-                console.log('Delete user success:',data.result);
-
-            },
-
-            error: function(xhr,status,error) {
-
-                var responseText=JSON.parse(xhr.responseText);
-
-                console.log('Delete user error:',responseText.error);
-
-            }
-
+        const confirmResult = await Swal.fire({
+            title: '{{trans("lang.selected_delete_alert")}}',
+            text: '{{trans("lang.this_action_cannot_be_undone") ?? "Esta acción no se puede deshacer."}}',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonText: '{{trans("lang.yes_delete") ?? "Sí, eliminar"}}',
+            cancelButtonText: '{{trans("lang.cancel") ?? "Cancelar"}}'
         });
 
-    }
+        if(!confirmResult.isConfirmed) return;
+
+        jQuery('#overlay').show();
+        const ids = [];
+        selected.each(function(){ ids.push($(this).attr('dataId')); });
+        try{
+            for(const dataId of ids){
+                await deleteDocumentWithImage('driver_users', dataId, 'profilePic');
+                await deleteUserData(dataId);
+            }
+            await Swal.fire({
+                icon: 'success',
+                title: '{{trans("lang.deleted_success") ?? "Registros eliminados"}}',
+                toast: true,
+                position: 'top-end',
+                showConfirmButton: false,
+                timer: 1500
+            });
+            window.location.reload();
+        }catch(err){
+            console.error('Error deleting selected drivers', err);
+            await Swal.fire({
+                icon: 'error',
+                title: '{{trans("lang.error_occurred") ?? "Ocurrió un error"}}'
+            });
+        }finally{
+            jQuery('#overlay').hide();
+        }
+    });
 
 
 
     $(document).on("click","a[name='driver-delete']",async function(e) {
 
-
-
-        if(confirm(deleteMsg)) {
-
-            jQuery("#overlay").show();
-
-            var id=this.id;
-
-            jQuery("#overlay").show();
-
-            /* database.collection('driver_users').doc(id).delete().then(function(result) {
-
-                setTimeout(function() {
-
-                    window.location.href='{{ url()->current() }}';
-
-                },7000);
-
-            }); */
-
-            await deleteDocumentWithImage('driver_users',id,'profilePic').then(function() {
-
-                deleteUserData(id).then(() => {
-
-                    window.location.reload();
-
-                });
-
+        const id = this.id;
+        const confirmResult = await Swal.fire({
+            title: deleteMsg,
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonText: '{{trans("lang.yes_delete") ?? "Sí, eliminar"}}',
+            cancelButtonText: '{{trans("lang.cancel") ?? "Cancelar"}}'
+        });
+        if(!confirmResult.isConfirmed) return false;
+        try{
+            jQuery('#overlay').show();
+            await deleteDocumentWithImage('driver_users', id, 'profilePic');
+            await deleteUserData(id);
+            await Swal.fire({
+                icon: 'success',
+                title: '{{trans("lang.deleted_success") ?? "Registro eliminado"}}',
+                toast: true,
+                position: 'top-end',
+                showConfirmButton: false,
+                timer: 1500
             });
-
-        } else {
-
-            return false;
-
+            window.location.reload();
+        }catch(err){
+            console.error('Error deleting driver', err);
+            await Swal.fire({
+                icon: 'error',
+                title: '{{trans("lang.error_occurred") ?? "Ocurrió un error"}}'
+            });
+        }finally{
+            jQuery('#overlay').hide();
         }
+    });
 
+    // Mostrar botón de aprobar si tiene permiso y estamos en la vista 'all'
+    if(type === 'all' && ($.inArray('approve.driver.list', user_permissions) >= 0 || $.inArray('approve_drivers', user_permissions) >= 0)) {
+        $('#bulk-approve-btn').show();
+    }
+
+    // Mostrar botón de desaprobar si tiene permiso y estamos en la vista 'approved'
+    if(type === 'approved' && ($.inArray('approve.driver.list', user_permissions) >= 0 || $.inArray('approve_drivers', user_permissions) >= 0)) {
+        $('#bulk-disapprove-btn').show();
+    }
+
+    // Manejar aprobación masiva
+    $(document).on('click', '#bulk-approve-btn', async function(){
+        const selected = $('#driverTable .is_open:checked');
+        if(!selected.length){
+            await Swal.fire({
+                icon: 'info',
+                title: '{{trans("lang.select_at_least_one") ?? "Seleccione al menos un conductor"}}',
+                toast: true,
+                position: 'top-end',
+                showConfirmButton: false,
+                timer: 2000
+            });
+            return;
+        }
+        const confirmResult = await Swal.fire({
+            title: '¿Aprobar conductores?',
+            text: '¿Desea aprobar los conductores seleccionados?',
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonText: 'Sí, aprobar',
+            cancelButtonText: 'Cancelar'
+        });
+        if(!confirmResult.isConfirmed) return;
+        jQuery('#overlay').show();
+        const ids = [];
+        selected.each(function(){ ids.push($(this).attr('dataId')); });
+        try{
+            // actualizar cada documento: documentVerification = true
+            for(const id of ids){
+                await database.collection('driver_users').doc(id).update({ documentVerification: true });
+            }
+            await Swal.fire({
+                icon: 'success',
+                title: 'Conductores aprobados',
+                toast: true,
+                position: 'top-end',
+                showConfirmButton: false,
+                timer: 1500
+            });
+            // recargar tabla
+            $('#driverTable').DataTable().ajax.reload();
+        }catch(err){
+            console.error('Error aprobando conductores', err);
+            await Swal.fire({
+                icon: 'error',
+                title: 'Error al aprobar conductores'
+            });
+        }finally{
+            jQuery('#overlay').hide();
+        }
+    });
+
+    // Manejar desaprobación masiva (establecer documentVerification = false)
+    $(document).on('click', '#bulk-disapprove-btn', async function(){
+        const selected = $('#driverTable .is_open:checked');
+        if(!selected.length){
+            await Swal.fire({
+                icon: 'info',
+                title: '{{trans("lang.select_at_least_one") ?? "Seleccione al menos un conductor"}}',
+                toast: true,
+                position: 'top-end',
+                showConfirmButton: false,
+                timer: 2000
+            });
+            return;
+        }
+        const confirmResult = await Swal.fire({
+            title: '¿Desaprobar conductores?',
+            text: '¿Desea desaprobar los conductores seleccionados?',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonText: 'Sí, desaprobar',
+            cancelButtonText: 'Cancelar'
+        });
+        if(!confirmResult.isConfirmed) return;
+        jQuery('#overlay').show();
+        const ids = [];
+        selected.each(function(){ ids.push($(this).attr('dataId')); });
+        try{
+            // actualizar cada documento: documentVerification = false
+            for(const id of ids){
+                await database.collection('driver_users').doc(id).update({ documentVerification: false });
+            }
+            await Swal.fire({
+                icon: 'success',
+                title: 'Conductores desaprobados',
+                toast: true,
+                position: 'top-end',
+                showConfirmButton: false,
+                timer: 1500
+            });
+            // recargar tabla
+            $('#driverTable').DataTable().ajax.reload();
+        }catch(err){
+            console.error('Error desaprobando conductores', err);
+            await Swal.fire({
+                icon: 'error',
+                title: 'Error al desaprobar conductores'
+            });
+        }finally{
+            jQuery('#overlay').hide();
+        }
     });
 
 
